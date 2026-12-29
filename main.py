@@ -42,8 +42,8 @@ except ImportError:  # pragma: no cover
     genai = None
     genai_types = None
 
-APP_DIR = Path(__file__).resolve().parent.parent
-FRONTEND_INDEX = APP_DIR / "frontend" / "index.html"
+APP_DIR = Path(__file__).resolve().parent
+FRONTEND_INDEX = APP_DIR / "index.html"
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
