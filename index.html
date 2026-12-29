@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlotCraft — Live College Timetable Curator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    html, body { font-family: 'Inter', system-ui, sans-serif; background: #f4f6fb; color: #0f172a; }
+    .grid-hour-line { border-top: 1px dashed #e2e8f0; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-black flex items-center justify-center">S</div>
+        <div>
+          <div class="text-base font-bold leading-tight">SlotCraft Live</div>
+          <div id="headerMeta" class="text-[11px] text-slate-500">Zero hardcoded colleges · Searches the live web</div>
+        </div>
+      </div>
+      <button onclick="resetAll()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">New Search</button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-10 space-y-6">
+    <!-- Status Banner -->
+    <div id="statusBox" class="hidden rounded-xl border px-4 py-3 text-xs font-medium"></div>
+
+    <!-- STEP 1: Enter ANY College, Branch & Year -->
+    <section id="step1" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
+      <div>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">Step 1 · Live College Discovery</span>
+        <h1 class="text-2xl font-bold text-slate-900 mt-2">Enter your college, branch & year</h1>
+        <p class="text-sm text-slate-500 mt-1">No preset list. SlotCraft searches the web for your college's official website, branch curriculum, and latest timetable PDF/HTML.</p>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">College Name *</label>
+          <input id="collegeInput" type="text" placeholder="e.g., IISER Bhopal, NIT Trichy, BITS Pilani, MIT..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Branch / Department *</label>
+          <input id="branchInput" type="text" placeholder="e.g., Chemical Engineering, Computer Science, Economics..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Year</label>
+          <select id="yearInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="1">1st Year</option>
+            <option value="2" selected>2nd Year</option>
+            <option value="3">3rd Year</option>
+            <option value="4">4th Year</option>
+            <option value="5">5th Year</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Semester</label>
+          <select id="semInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="Spring">Spring / Even Semester</option>
+            <option value="Autumn">Autumn / Odd Semester</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button id="btnDiscover" onclick="runStep1()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+          Search College & Fetch Courses →
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2: Review Fetched Courses + Lookup Extra Courses by Name -->
+    <section id="step2" class="hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Step 2 · Courses & Electives</span>
+          <h2 class="text-xl font-bold text-slate-900 mt-2">Courses fetched from <span id="domainBadge" class="text-indigo-700"></span></h2>
+          <p class="text-xs text-slate-500 mt-1">Uncheck any course you're not taking, or search by name below to fetch official course codes for extra electives.</p>
+        </div>
+      </div>
+
+      <div id="courseGrid" class="grid sm:grid-cols-2 gap-2.5"></div>
+
+      <div class="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-200 space-y-3">
+        <div class="text-sm font-bold text-slate-900">Add additional or different courses by name</div>
+        <div class="flex gap-2">
+          <input id="extraCourseInput" type="text" placeholder="Type course name (e.g., Process Safety, Machine Learning, Economics)"
+            class="flex-1 px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          <button onclick="lookupExtraCourse()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shrink-0">
+            Fetch Code
+          </button>
+        </div>
+        <div id="extraMatches" class="space-y-2"></div>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Earliest Start</label>
+          <select id="prefEarliest" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+            <option value="8">8:00 AM</option><option value="9" selected>9:00 AM</option><option value="10">10:00 AM</option><option value="11">11:00 AM</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">Latest End</label>
+          <select id="prefLatest" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+            <option value="16">4:00 PM</option><option value="17">5:00 PM</option><option value="18" selected>6:00 PM</option><option value="19">7:00 PM</option>
+          </select>
+        </div>
+        <div class="flex flex-col justify-end gap-1.5">
+          <label class="flex items-center gap-2"><input id="prefLunch" type="checkbox" checked class="accent-indigo-600" /> Protect lunch (1–2 PM)</label>
+          <label class="flex items-center gap-2"><input id="prefCompact" type="checkbox" checked class="accent-indigo-600" /> Minimize gaps</label>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <button onclick="showStep(1)" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">← Back</button>
+        <button onclick="runStep3FetchTimetable()" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:opacity-95 shadow-sm">
+          Fetch Latest Master Timetable & Curate ✨
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 3: Curated Weekly Timetable -->
+    <section id="step3" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Your Curated Weekly Timetable</h2>
+          <p id="releaseMeta" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="showStep(2)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200">Edit Courses</button>
+          <button onclick="exportICS()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700">Download .ics</button>
+        </div>
+      </div>
+
+      <div id="missingNotice" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900"></div>
+      <div id="optionBar" class="flex gap-2 overflow-x-auto pb-1"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <div id="timetableGrid" class="min-w-[700px]"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    const COLORS = ['bg-indigo-50 border-indigo-300 text-indigo-950', 'bg-violet-50 border-violet-300 text-violet-950', 'bg-emerald-50 border-emerald-300 text-emerald-950', 'bg-sky-50 border-sky-300 text-sky-950', 'bg-amber-50 border-amber-300 text-amber-950', 'bg-rose-50 border-rose-300 text-rose-950'];
+    const appState = { college: '', branch: '', year: 2, semester: 'Spring', domain: '', curriculumUrls: [], timetableUrls: [], courses: [], selected: new Set(), solutions: [], activeOpt: 0 };
+
+    function setStatus(msg, kind = 'info') {
+      const box = document.getElementById('statusBox');
+      const cls = {
+        info: 'bg-indigo-50 border-indigo-200 text-indigo-900',
+        ok: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+        err: 'bg-rose-50 border-rose-200 text-rose-900'
+      }[kind] || 'bg-slate-50 border-slate-200 text-slate-800';
+      box.className = `rounded-xl border px-4 py-3 text-xs font-medium ${cls}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function showStep(n) {
+      [1, 2, 3].forEach(i => document.getElementById(`step${i}`).classList.toggle('hidden', i !== n));
+    }
+
+    function resetAll() {
+      document.getElementById('statusBox').classList.add('hidden');
+      showStep(1);
+    }
+
+    async function api(path, body) {
+      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Server error');
+      return data;
+    }
+
+    async function runStep1() {
+      const college = document.getElementById('collegeInput').value.trim();
+      const branch = document.getElementById('branchInput').value.trim();
+      const year = Number(document.getElementById('yearInput').value);
+      const semester = document.getElementById('semInput').value;
+      if (!college || !branch) return setStatus('Please enter both your college name and branch.', 'err');
+
+      Object.assign(appState, { college, branch, year, semester });
+      setStatus(`Searching the live web for ${college} (${branch}, Year ${year})...`, 'info');
+      try {
+        const disc = await api('/api/discover-college', { college, branch, year });
+        appState.domain = disc.domain || '';
+        appState.curriculumUrls = (disc.curriculum_sources || []).map(x => x.url);
+        appState.timetableUrls = (disc.timetable_sources || []).map(x => x.url);
+        document.getElementById('domainBadge').textContent = appState.domain || college;
+        document.getElementById('headerMeta').textContent = `${college} · ${branch} · Year ${year} (${semester})`;
+
+        setStatus(`Found ${appState.domain || college}. Fetching curriculum PDFs & extracting courses...`, 'info');
+        const cData = await api('/api/fetch-courses', {
+          college, domain: appState.domain, branch, year, semester, curriculum_urls: appState.curriculumUrls
+        });
+        appState.courses = cData.courses || [];
+        appState.selected = new Set(appState.courses.map(c => c.code));
+        renderCourses();
+        setStatus(`Extracted ${appState.courses.length} course(s) from live web sources.`, 'ok');
+        showStep(2);
+      } catch (e) {
+        setStatus(e.message, 'err');
+      }
+    }
+
+    function renderCourses() {
+      const grid = document.getElementById('courseGrid');
+      if (appState.courses.length === 0) {
+        grid.innerHTML = `<div class="sm:col-span-2 p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-xs text-slate-500">No core courses could be extracted automatically from the fetched page. Add your courses by name below!</div>`;
+        return;
+      }
+      grid.innerHTML = appState.courses.map(c => {
+        const checked = appState.selected.has(c.code);
+        return `<label class="p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 ${checked ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200 bg-white'}">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCourse('${c.code}')" class="mt-0.5 accent-indigo-600" />
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-900">${c.code} <span class="font-normal text-slate-500">· ${c.credits || 3} cr</span></div>
+            <div class="text-xs text-slate-700 truncate">${c.name}</div>
+          </div>
+        </label>`;
+      }).join('');
+    }
+
+    function toggleCourse(code) {
+      if (appState.selected.has(code)) appState.selected.delete(code);
+      else appState.selected.add(code);
+      renderCourses();
+    }
+
+    async function lookupExtraCourse() {
+      const q = document.getElementById('extraCourseInput').value.trim();
+      if (!q) return;
+      setStatus(`Looking up course code for "${q}" on ${appState.domain || appState.college}...`, 'info');
+      try {
+        const res = await api('/api/lookup-course', { college: appState.college, domain: appState.domain, course_name: q });
+        const matches = res.matches || [];
+        document.getElementById('extraMatches').innerHTML = matches.length === 0
+          ? `<div class="text-xs text-slate-500">No official course code found in search results for "${q}".</div>`
+          : matches.map((m, i) => `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+              <div class="min-w-0"><div class="text-xs font-bold">${m.code} · ${m.name}</div><div class="text-[11px] text-slate-500">${m.dept || ''} · ${m.credits || 3} cr</div></div>
+              <button onclick='addExtra(${JSON.stringify(m)})' class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shrink-0">+ Add</button>
+            </div>`).join('');
+        setStatus(`Found ${matches.length} match(es) for "${q}".`, 'ok');
+      } catch (e) { setStatus(e.message, 'err'); }
+    }
+
+    function addExtra(m) {
+      if (!appState.courses.some(c => c.code === m.code)) {
+        appState.courses.push({ code: m.code, name: m.name, dept: m.dept || 'ELEC', credits: m.credits || 3, is_core: false });
+      }
+      appState.selected.add(m.code);
+      renderCourses();
+      setStatus(`Added ${m.code} (${m.name}) to your course list.`, 'ok');
+    }
+
+    async function runStep3FetchTimetable() {
+      const chosen = appState.courses.filter(c => appState.selected.has(c.code));
+      if (chosen.length === 0) return setStatus('Select at least one course first.', 'err');
+
+      setStatus(`Fetching latest master timetable from ${appState.domain || appState.college} and curating conflict-free options...`, 'info');
+      try {
+        const res = await api('/api/fetch-timetable', {
+          college: appState.college,
+          domain: appState.domain,
+          branch: appState.branch,
+          year: appState.year,
+          semester: appState.semester,
+          courses: chosen,
+          timetable_urls: appState.timetableUrls,
+          preferences: {
+            earliest: Number(document.getElementById('prefEarliest').value),
+            latest: Number(document.getElementById('prefLatest').value),
+            lunch: document.getElementById('prefLunch').checked,
+            compact: document.getElementById('prefCompact').checked,
+            no_fri_pm: true,
+            include_labs: true
+          }
+        });
+        appState.solutions = res.solutions || [];
+        appState.activeOpt = 0;
+        document.getElementById('releaseMeta').textContent = `${res.source_release} · Checked ${res.sources_checked.length} live source(s)`;
+        const miss = res.missing_courses || [];
+        const missEl = document.getElementById('missingNotice');
+        missEl.classList.toggle('hidden', miss.length === 0);
+        if (miss.length) missEl.textContent = `Could not find timings in the fetched timetable for: ${miss.join(', ')}.`;
+
+        renderTimetable();
+        showStep(3);
+        setStatus(`Generated ${appState.solutions.length} conflict-free timetable option(s).`, 'ok');
+      } catch (e) { setStatus(e.message, 'err'); }
+    }
+
+    function fmt(t) {
+      const h = Math.floor(t), m = Math.round((t - h) * 60), s = h >= 12 ? 'PM' : 'AM', h12 = h % 12 || 12;
+      return m ? `${h12}:${String(m).padStart(2, '0')} ${s}` : `${h12} ${s}`;
+    }
+
+    function renderTimetable() {
+      const bar = document.getElementById('optionBar');
+      const grid = document.getElementById('timetableGrid');
+      if (appState.solutions.length === 0) {
+        bar.innerHTML = '';
+        grid.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">No conflict-free timetable combinations found from the fetched data.</div>`;
+        return;
+      }
+      bar.innerHTML = appState.solutions.map((s, i) => `<button onclick="appState.activeOpt=${i};renderTimetable();" class="px-3 py-1.5 rounded-xl border text-xs font-semibold shrink-0 ${i === appState.activeOpt ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-200 text-slate-700'}">Option ${i + 1} · ${s.score}% (${s.stats.free_days.length} free)</button>`).join('');
+
+      const sol = appState.solutions[appState.activeOpt];
+      const START = 8, END = 19, PX = 64;
+      const colorMap = {};
+      let ci = 0;
+      sol.events.forEach(e => { if (!colorMap[e.code]) colorMap[e.code] = COLORS[ci++ % COLORS.length]; });
+
+      let html = `<div class="grid border-b border-slate-200 bg-slate-50" style="grid-template-columns:64px repeat(5,1fr)">
+        <div class="p-2 text-[11px] font-semibold text-slate-400 text-center">Time</div>
+        ${DAYS.map(d => `<div class="p-2 text-xs font-bold text-center border-l border-slate-200">${d}</div>`).join('')}
+      </div>
+      <div class="grid relative" style="grid-template-columns:64px repeat(5,1fr)">
+        <div class="relative" style="height:${(END-START)*PX}px">${Array.from({length: END-START}, (_, k) => `<div class="absolute w-full text-right pr-2 text-[11px] text-slate-400" style="top:${k*PX+2}px">${fmt(START+k)}</div>`).join('')}</div>`;
+      DAYS.forEach(d => {
+        html += `<div class="relative border-l border-slate-200" style="height:${(END-START)*PX}px">
+          ${Array.from({length: END-START}, (_, k) => `<div class="grid-hour-line absolute left-0 right-0" style="top:${k*PX}px;height:${PX}px"></div>`).join('')}
+          ${sol.events.filter(e => e.day === d).map(e => `<div class="absolute left-1 right-1 rounded-xl border p-1.5 text-[10px] overflow-hidden ${colorMap[e.code]}" style="top:${(e.start-START)*PX+2}px;height:${Math.max(36,(e.end-e.start)*PX-4)}px">
+            <div class="font-extrabold truncate">${e.code} (${e.type} ${e.section_id})</div>
+            <div class="truncate opacity-80">${e.name}</div>
+            <div class="opacity-70 truncate">${e.room} · ${fmt(e.start)}–${fmt(e.end)}</div>
+          </div>`).join('')}
+        </div>`;
+      });
+      grid.innerHTML = html + `</div>`;
+    }
+
+    function exportICS() {
+      const sol = appState.solutions[appState.activeOpt];
+      if (!sol) return;
+      const off = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4 }, rr = { Mon: 'MO', Tue: 'TU', Wed: 'WE', Thu: 'TH', Fri: 'FR' };
+      const base = new Date(); base.setDate(base.getDate() + (((8 - base.getDay()) % 7) || 7));
+      const fdt = (d, h) => { const dt = new Date(d); dt.setHours(Math.floor(h), Math.round((h - Math.floor(h)) * 60), 0, 0); return `${dt.getFullYear()}${String(dt.getMonth()+1).padStart(2,'0')}${String(dt.getDate()).padStart(2,'0')}T${String(dt.getHours()).padStart(2,'0')}${String(dt.getMinutes()).padStart(2,'0')}00`; };
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SlotCraft Live//EN'];
+      sol.events.forEach((e, i) => {
+        const d = new Date(base); d.setDate(base.getDate() + off[e.day]);
+        lines.push('BEGIN:VEVENT', `UID:${i}-${e.code}@slotcraft`, `SUMMARY:${e.code} (${e.type} ${e.section_id}) - ${e.name}`, `LOCATION:${e.room}`, `DTSTART:${fdt(d, e.start)}`, `DTEND:${fdt(d, e.end)}`, `RRULE:FREQ=WEEKLY;BYDAY=${rr[e.day]};COUNT=16`, 'END:VEVENT');
+      });
+      lines.push('END:VCALENDAR');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' })); a.download = 'slotcraft-live-timetable.ics'; a.click();
+    }
+  </script>
+</body>
+</html>
