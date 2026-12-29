@@ -48,7 +48,7 @@ FRONTEND_INDEX = (
 )
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 app = FastAPI(title="SlotCraft Live Timetable Curator API", version="2.0.0")
 app.add_middleware(
@@ -142,7 +142,7 @@ def _require_gemini() -> Any:
 def gemini_search_and_json(prompt: str, use_search: bool = True) -> Tuple[Dict[str, Any], List[Dict[str, str]]]:
     """Calls Gemini with optional live Google Search grounding and returns (json_data, sources)."""
     client = _require_gemini()
-    cfg_kwargs: Dict[str, Any] = {"temperature": 0.1}
+    cfg_kwargs: Dict[str, Any] = {}
     if use_search:
         cfg_kwargs["tools"] = [genai_types.Tool(google_search=genai_types.GoogleSearch())]
     else:
