@@ -557,4 +557,62 @@ async def fetch_timetable(req: FetchTimetableRequest) -> Dict[str, Any]:
         f"- {c.code}: {c.name} ({c.credits} cr)" for c in req.courses
     )
     prompt = f"""
-Use Google Search and the fetched timetable text below to find weekly class timings O
+Use Google Search and the fetched timetable text below to find weekly class timings ONLY for these confirmed courses:
+College: {req.college} ({req.domain}) | Semester: {req.semester}
+Courses:
+{course_list_str}
+
+Respond ONLY with raw valid JSON (no markdown fences):
+{{
+  "source_release": "string (title/semester of timetable found)",
+  "parsed_courses": [
+    {{
+      "code": "string",
+      "name": "string",
+      "dept": "string",
+      "credits": 4,
+      "components": {{
+        "LEC": [
+          {{
+            "id": "L1",
+            "instructor": "string",
+            "slots": [
+              {{"day": "Mon", "start": 9.0, "end": 10.0, "room": "LH-101"}}
+            ]
+          }}
+        ],
+        "LAB": []
+      }}
+    }}
+  ],
+  "missing_courses": ["codes whose exact timings could not be verified"],
+  "notes": "string"
+}}
+Rules:
+- Handle BOTH timetable formats automatically:
+  (a) Slot-system PDFs (common at IITs/IISERs): First read the weekly Slot Grid (e.g., Slot A = Mon 9-10, Tue 9-10, Thu 9-10), then look up which slot letter each course code belongs to and expand it into actual day/start/end timings + room, plus any separate lab/tutorial timings listed below the grid.
+  (b) Direct table PDFs (common at NITs/IIITs): Read day/time/room/section rows directly for each course code.
+- Use 24-hour decimal floats (9:30 AM = 9.5, 2:00 PM = 14.0).
+- Valid days: Mon, Tue, Wed, Thu, Fri.
+- Do NOT invent timings if a course is not in the source; put it in missing_courses.
+
+FETCHED CONTENT:
+{chr(10).join(corpus_parts)[:42000]}
+"""
+    extracted, sources = gemini_search_and_json(prompt, use_search=True)
+    parsed_courses = extracted.get("parsed_courses") or []
+    solutions = solve_timetables(parsed_courses, req.preferences, max_results=10)
+    return {
+        "college": req.college,
+        "domain": req.domain,
+        "source_release": extracted.get("source_release", "College Timetable"),
+        "parsed_courses": parsed_courses,
+        "missing_courses": extracted.get("missing_courses", []),
+        "notes": extracted.get("notes", ""),
+        "sources_checked": [
+            u for u in (req.timetable_urls[:3] + followed_pdfs[:2] + [s["url"] for s in sources])
+            if is_official_url(u)
+        ],
+        "solutions": solutions,
+    }
+    
